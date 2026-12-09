@@ -77,6 +77,11 @@ for (const [name, src] of [['index.html', html], ['app.js', appWithoutPro], ['co
 // 5. The service worker stays inside this folder, so the other tools on the same domain are never taken over.
 if (!/register\('\.\/sw\.js', \{ scope: '\.\/' \}\)/.test(app)) note("app.js: the service worker must be registered as register('./sw.js', { scope: './' })");
 if (!/startsWith\('afaqy-portal-'\)/.test(sw)) note('sw.js: old caches must be cleared by the afaqy-portal- prefix only');
+{ // ADR-0157: the libraries' cache is named after their content; a changed library with the old name would be served stale forever
+  const { vendorKey } = await import('./vendor-key.mjs'), stamped = (sw.match(/const VENDOR = '(afaqy-vendor-[0-9a-f]+)';/) || [])[1];
+  if (stamped !== vendorKey()) note(`sw.js: VENDOR is ${stamped ?? 'missing'} but the libraries in assets/vendor make ${vendorKey()} — run scripts/bump.mjs`);
+  if (!/startsWith\('afaqy-vendor-'\) && k !== VENDOR/.test(sw)) note('sw.js: an old libraries cache must be cleared when VENDOR changes');
+}
 for (const [, f] of sw.matchAll(/'\.\/((?:assets\/)[^']+)'/g)) if (!exists(f)) note(`sw.js caches ${f}, which does not exist`);
 const manifest = JSON.parse(read('manifest.webmanifest'));
 if (manifest.scope !== './' || manifest.start_url !== './') note('manifest.webmanifest: scope and start_url must be "./"');

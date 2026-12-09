@@ -6,6 +6,7 @@
 // manual into docs/manual/ (from the Guide strings), and empties next.json.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { manualText, manualPath, indexText } from './build-manual.mjs';
+import { vendorKey } from './vendor-key.mjs';
 const root = new URL('../', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
 const write = (f, s) => writeFileSync(new URL(f, root), s);
@@ -31,6 +32,7 @@ const swap = (file, re, value) => {
 };
 swap('config.js', /export const PORTAL_VERSION = '[\d.]+';/, `export const PORTAL_VERSION = '${next}';`);
 swap('sw.js', /const VERSION = '[\d.]+';/, `const VERSION = '${next}';`);
+swap('sw.js', /const VENDOR = 'afaqy-vendor-[0-9a-f]+';/, `const VENDOR = '${vendorKey()}';`);   // ADR-0157
 // ADR-0107: the About window's counts travel in version.json (the changelog and the decisions are not on the public site)
 const counts = { versions: new Set([...(read('CHANGELOG.md').match(/^## v\d+\.\d+/gm) || []), `## v${next}`]).size, decisions: new Set(read('docs/START-HERE.md').match(/docs\/decisions\/(?!0000)0\d{3}(?=-)/g) || []).size };
 write('version.json', JSON.stringify({ version: next, date, notes: { ar: notes.ar, en: notes.en, ur: notes.ur }, counts }, null, 2) + '\n');
