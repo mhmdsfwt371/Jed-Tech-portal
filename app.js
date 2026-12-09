@@ -143,12 +143,16 @@ function toast(msg) {
 // ---------- storage: IndexedDB, with an in-memory fallback where it is unavailable ----------
 const store = (() => {
   let mem = []; let memPlanner = null; let memProj = null; let memReg = null; let memMe = null; let memRep = []; let memRoster = null; let memWeights = null; let memCards = {}; let memMeet = {}; let memRepairs = []; let memPriv = []; let memMail = [];
-  const open = () => new Promise((res, rej) => {
+  // one connection for the page's life: each call used to open its own and never close it (two dozen at boot alone).
+  // Another tab that upgrades the database closes ours; the next call opens a fresh one. A failed open is not kept.
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
     if (!('indexedDB' in window)) return rej(new Error('no idb'));
     const r = indexedDB.open('afaqy-portal', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; db.onclose = () => { dbp = null; }; res(db); };
+    r.onerror = () => rej(r.error);
+  }).catch((e) => { dbp = null; throw e; }));
   const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const tx = db.transaction('kv', mode); const req = fn(tx.objectStore('kv')); tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); }); };
   return {
     async get() { try { return (await run('readonly', (s) => s.get('datasets'))) || []; } catch { return mem; } },
@@ -177,7 +181,7 @@ const store = (() => {
           tx.oncomplete = resolve;
           tx.onabort = () => reject(tx.error || new Error('tender revision changed'));
         });
-      } finally { db.close(); }
+      } finally { /* the connection stays open for the next call */ }
     },
     async getProjectFiles(id) { return (await run('readonly', s => s.get('pf:'+id))) || []; },
     async putProjectWork(next, revision) {
@@ -186,7 +190,7 @@ const store = (() => {
         const tx=db.transaction('kv','readwrite'), records=tx.objectStore('kv'), previous=records.get('projectwork');let conflict=false;
         previous.onsuccess=()=>{if((previous.result?.revision||'')!==revision){conflict=true;tx.abort();return;}records.put(next,'projectwork');};
         tx.oncomplete=resolve;tx.onabort=()=>reject(conflict?new Error('project revision changed'):tx.error||new Error('project storage failed'));
-      }); } finally { db.close(); }
+      }); } finally { /* the connection stays open for the next call */ }
     },
     async getRegister() { try { return (await run('readonly', (s) => s.get('register'))) || null; } catch { return memReg; } },
     async putRegister(v) { try { await run('readwrite', (s) => s.put(v, 'register')); } catch { memReg = v; } },
