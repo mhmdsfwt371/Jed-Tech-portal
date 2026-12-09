@@ -2556,6 +2556,16 @@ test('v9.92: the mail dates — on each row of the folder check, and the first a
   assert.equal(core.tenderMailSpan({}), null, 'no mails, nothing to say');
   assert.equal(core.tenderMailSpan({ messages: [{ subject: 'x' }] }), null);
 });
+test('speed: radarSuggest reads each Etimad title once per call, not three times, and suggests the same tenders', () => {
+  let reads = 0;
+  const T = (ref, title, entity) => { const x = { ref, entity, status: 'active' }; Object.defineProperty(x, 'title', { get() { reads++; return title; }, enumerable: true }); return x; };
+  const list = [T('1', 'توريد كاميرات مراقبة شبكة جدة', 'الأمن العام'), T('2', 'صيانة مكيفات', 'بلدية'), T('3', 'كاميرات مراقبة حرارية', 'الأمن العام'), T('4', 'كاميرات مراقبة شبكة', 'وزارة')];
+  for (let i = 5; i < 205; i++) list.push(T(String(i), `بند ${i} أجهزة متنوعة`, 'جهة'));
+  const item = { subject: 'كاميرات مراقبة شبكة جدة', entity: 'الأمن العام' };
+  assert.deepEqual(core.radarSuggest(item, list, 3).map((x) => x.ref), ['1', '4', '3'], 'best first: most of the title shared, then the entity');
+  reads = 0; core.radarSuggest(item, list, 3);
+  assert.ok(reads <= list.length, `a second call read the titles ${reads} times for ${list.length} tenders`);
+});
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed++; console.error(`FAIL ${name}\n  ${e.message}`); }
 }
