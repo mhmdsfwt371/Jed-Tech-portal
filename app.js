@@ -3814,17 +3814,20 @@ async function projFiles(r) {
   const key = `pf:${it.id}`; let files = (await store.kvGet(key)) || [];
   const dlg = el('dialog', { class: 'proj-edit' }); const list = el('div', { class: 'pf-list' });
   const save = async () => { await store.kvPut(key, files.length ? files : null); it.files = files.length; await store.putRegister(myRegister); paint(); projRefresh(); };
-  const paint = () => set(list, files.length ? files.map((f, n) => el('div', { class: 'pf-item' },
-    f.type.startsWith('image/') ? el('img', { src: URL.createObjectURL(f.blob), alt: f.name }) : el('span', { class: 'pf-ico', text: /pdf/.test(f.type) ? 'PDF' : /sheet|excel/.test(f.type) ? 'XLS' : /word/.test(f.type) ? 'DOC' : /presentation|powerpoint/.test(f.type) ? 'PPT' : 'FILE' }),
+  // one object URL per file, released on every repaint and when the window closes: they pinned the photos (up to 25 MB each) for the page's life
+  let urls = [];
+  const urlOf = (f) => { const u = URL.createObjectURL(f.blob); urls.push(u); return u; }, release = () => { for (const u of urls) URL.revokeObjectURL(u); urls = []; };
+  const paint = () => { release(); set(list, files.length ? files.map((f, n) => { const u = urlOf(f); return el('div', { class: 'pf-item' },
+    f.type.startsWith('image/') ? el('img', { src: u, alt: f.name }) : el('span', { class: 'pf-ico', text: /pdf/.test(f.type) ? 'PDF' : /sheet|excel/.test(f.type) ? 'XLS' : /word/.test(f.type) ? 'DOC' : /presentation|powerpoint/.test(f.type) ? 'PPT' : 'FILE' }),
     el('div', { class: 'pf-meta' }, el('b', { text: f.name }), el('span', { class: 'hint', text: `${t(`proj_fk_${f.kind}`)} · ${Math.max(1, Math.round(f.size / 1024)).toLocaleString('en-US')} KB · ${f.at}` })),
-    el('a', { class: 'icon-btn', href: URL.createObjectURL(f.blob), download: f.name, text: '⬇', title: t('proj_f_dl') }),
-    el('button', { type: 'button', class: 'icon-btn', text: '✕', title: t('proj_delete'), onclick: async () => { if (!confirm(t('proj_f_del_q', { n: f.name }))) return; files.splice(n, 1); await save(); } }))) : el('div', { class: 'empty', text: t('proj_f_none') }));
+    el('a', { class: 'icon-btn', href: u, download: f.name, text: '⬇', title: t('proj_f_dl') }),
+    el('button', { type: 'button', class: 'icon-btn', text: '✕', title: t('proj_delete'), onclick: async () => { if (!confirm(t('proj_f_del_q', { n: f.name }))) return; files.splice(n, 1); await save(); } })); }) : el('div', { class: 'empty', text: t('proj_f_none') })); };
   let kind = 'technical';
   const pick = el('input', { type: 'file', multiple: '', hidden: true, onchange: async (e) => { for (const f of e.target.files) { if (f.size > 25 * 1024 * 1024) { toast(t('proj_f_big', { n: f.name })); continue; } files.push({ name: f.name.slice(0, 160), type: f.type || 'application/octet-stream', size: f.size, kind, at: new Date().toISOString().slice(0, 10), blob: f }); } e.target.value = ''; await save(); toast(t('proj_saved')); } });
   dlg.append(el('h2', { text: t('proj_files_h') }), el('p', { class: 'hint', text: it.name }),
     el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, ['technical', 'financial', 'photo', 'other'].map((k) => el('button', { type: 'button', class: 'btn tiny', text: `＋ ${t(`proj_fk_${k}`)}`, onclick: () => { kind = k; pick.accept = k === 'photo' ? 'image/*' : ''; pick.click(); } })), pick),
     list, el('p', { class: 'hint', text: t('proj_f_note') }), el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn quiet', text: t('close'), onclick: () => dlg.close() })));
-  paint(); dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  paint(); dlg.addEventListener('close', () => { release(); dlg.remove(); }); document.body.append(dlg); dlg.showModal();
 }
 // Excel: four sheets (from mail, bids — clients, bids — large projects, summary); edit it and import it back by its ID column
 async function loadXlsx() {
