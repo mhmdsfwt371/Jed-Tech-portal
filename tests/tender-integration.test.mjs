@@ -212,6 +212,8 @@ try {
     const soon=new Date(Date.now()+3*36e5+9*864e5).toISOString().slice(0,10), arrived=new Date(Date.now()+3*36e5-2*864e5).toISOString().slice(0,10);
     const base={subject:'sample: Card tender',date:arrived,stage:'received',stageAt:arrived,status:'open',att:[],due:soon,dueTime:'10:00',entity:'Sample entity',site:'Sample site, gate 3'};
     const was=qa.get()||{items:[],to:null,pulledAt:''};await qa.tdCommit({...was,items:[{...base,id:'sample:card'},...was.items.filter(x=>x.id!=='sample:card')]});qa.renderTenders();
+    // «arrived» is two days ago, so near a month's start the card falls in a newer month than the other samples: list every period
+    [...d.querySelectorAll('#tenders-body .pills .pill-btn')].find(b=>b.textContent.trim()==='All').click();
     const card=()=>qa.get().items.find(x=>x.id==='sample:card');
     [...d.querySelectorAll('.td-row')].find(r=>r.textContent.includes('Card tender')).querySelector('.td-subj').click();await wait(()=>select('dialog.td-dlg[open] .td-card'),'card open');
     // (1) one card: four tiles, the stage strip, the dates line, the entity and site on top

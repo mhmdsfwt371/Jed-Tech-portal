@@ -945,7 +945,10 @@ test('the pull filters teams by the branch it is given; the Jeddah name rule app
 });
 test('the pull is one recipe plus one body: the bookmark and the extension run the same text; «ext» hands the result to the extension', () => {
   const R = core.managerPullRecipe('2026-09-01', '2026-11-30', '2', 'ar', 'ext');
-  assert.deepEqual(Object.keys(R), core.MANAGER_PULL_KEYS); assert.equal(R.DEL, 'ext'); assert.equal(R.PORTAL, ''); assert.equal(R.LATER, false);
+  assert.deepEqual(Object.keys(R), core.MANAGER_PULL_KEYS); assert.equal(R.DEL, 'ext'); assert.equal(R.PORTAL, '');
+  // LATER depends on today, so the test pins both sides instead of a fixed November date that later became the past
+  assert.equal(core.managerPullRecipe('2026-09-01', '2099-12-31').LATER, false, 'a period still running needs no second walk');
+  assert.equal(core.managerPullRecipe('2020-01-01', '2020-03-31').LATER, true, 'a closed period also walks the tasks done after it');
   assert.ok(!core.MANAGER_PULL_BODY.includes('${'), 'no value is woven into the body');
   assert.ok(core.MANAGER_PULL_BODY.includes("if(DEL==='ext'){window.postMessage({type:PACKET,ext:true,tasks:tasksFile,reports:repFile},location.origin)"));
   assert.ok(core.MANAGER_PULL_BODY.includes('range:{from:FROM,to:RTO}'), 'a period that runs past today is recorded as ending today');
