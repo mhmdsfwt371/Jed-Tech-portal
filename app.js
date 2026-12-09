@@ -4058,8 +4058,8 @@ function pagerAttach(dlg) {
     // down: the recount rebuilds the buttons, and a press must end on the button it began on
     const later = () => { clearTimeout(st.timer); if (st.press) { st.pending = true; return; } st.timer = setTimeout(() => { if (st.press) st.pending = true; else pagerRefresh(dlg); }, 80); };
     dlg.addEventListener('pointerdown', (e) => { if (st.bar && st.bar.contains(e.target)) st.press = true; }, true);
-    const release = () => { if (!st.press) return; st.press = false; if (st.pending) { st.pending = false; setTimeout(later, 0); } };
-    document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
+    // on the document only while the window is open: they held a closed window (and all it showed) in memory, two per window
+    st.release = () => { if (!st.press) return; st.press = false; if (st.pending) { st.pending = false; setTimeout(later, 0); } };
     // v9.56: a change that cannot move a page break is not a reason to count the pages again. Counting again rebuilds the
     // pager's own buttons, and the press effect (`bt-tap`, added on pointer-down) is a class change: so pressing «Next» rebuilt
     // «Next» under the finger, the release landed on a button that was no longer there, and the click never happened. A person
@@ -4098,9 +4098,9 @@ function pagerAttach(dlg) {
       const f = document.activeElement, r = st.sc.getBoundingClientRect();
       const y = f && f !== st.sc && st.sc.contains(f) && !st.bar.contains(f) ? f.getBoundingClientRect().top - r.top - st.sc.clientTop + st.sc.scrollTop : st.sc.scrollTop + (st.starts[1] ? st.starts[1].y - st.starts[1].top : 0);
       let p = 0; for (let i = 0; i < st.starts.length; i += 1) if (st.starts[i].y <= y + 2) p = i; pagerGo(dlg, p, true); }, true);
-    dlg.addEventListener('close', () => { clearTimeout(st.timer); st.mo.disconnect(); st.ro.disconnect(); pgNatural(st); st.page = 0; st.first = null; st.on = false; });
+    dlg.addEventListener('close', () => { clearTimeout(st.timer); st.mo.disconnect(); st.ro.disconnect(); document.removeEventListener('pointerup', st.release, true); document.removeEventListener('pointercancel', st.release, true); st.press = false; pgNatural(st); st.page = 0; st.first = null; st.on = false; });
   }
-  if (!st.on) { st.on = true; st.mo.observe(dlg, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['open', 'hidden', 'class'] }); }
+  if (!st.on) { st.on = true; document.addEventListener('pointerup', st.release, true); document.addEventListener('pointercancel', st.release, true); st.mo.observe(dlg, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['open', 'hidden', 'class'] }); }
   pagerRefresh(dlg);
   // a window settles in its first frames (its fonts, its opening): count once more when it has, keeping the page the person is on
   requestAnimationFrame(() => requestAnimationFrame(() => pagerRefresh(dlg))); setTimeout(() => pagerRefresh(dlg), 450);
