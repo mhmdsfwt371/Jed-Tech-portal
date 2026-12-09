@@ -13,8 +13,8 @@ export const root = new URL('../', import.meta.url);
 export const wait = async (predicate, label) => { for (let n = 0; n < 600; n++) { if (predicate()) return; await new Promise((r) => setTimeout(r, 10)); } throw Error(label); };
 
 /** Opens the page at `hash`. `idb` is shared between calls that share one browser; `counts` records the opens and fetches. */
-export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose = '' } = {}) {
-  const errors = [], counts = { idbOpen: 0, fetches: [] };
+export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose = '', spy = [] } = {}) {
+  const errors = [], counts = { idbOpen: 0, fetches: [], calls: {} };
   const vc = new VirtualConsole(); vc.on('jsdomError', (error) => errors.push(error));
   const dom = new JSDOM(readFileSync(new URL('index.html', root), 'utf8'), { url: 'https://local.test/' + hash, runScripts: 'outside-only', virtualConsole: vc });
   const w = dom.window;
@@ -25,6 +25,8 @@ export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose 
       try { return new Response(readFileSync(new URL(new URL(target, w.location.href).pathname.slice(1), root), 'utf8')); } catch { return new Response(null, { status: 404 }); } },
     imp: (specifier) => import(new URL(specifier, root).href),
     injected: { ...core, ...config, ...systems, ...tour, tr: core.t, DEFAULT_SYSTEMS: config.SYSTEMS, DEFAULT_SYSTEM_CATEGORIES: config.SYSTEM_CATEGORIES } };
+  // `spy`: core functions whose calls from the page are counted in counts.calls[name]
+  for (const name of spy) { const fn = globals.injected[name]; counts.calls[name] = 0; globals.injected[name] = (...a) => { counts.calls[name]++; return fn(...a); }; }
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(w, key, { value, configurable: true });
   Object.defineProperty(w, 'crypto', { value: webcrypto });
   w.URL.createObjectURL = () => 'blob:qa'; w.URL.revokeObjectURL = () => {};

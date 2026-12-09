@@ -1218,7 +1218,14 @@ function tdCleanup() {
   dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
 }
 // v9.88 (ADR-0155): the stage each tender's mails speak for, offered to the manager — a sentence is read, the decision stays his
-const tdSignalList = () => (tenders?.items || []).map((i) => ({ i, s: tenderSignal(i, tdIsAI) })).filter((x) => x.s);
+// a tender is a new object whenever it changes (tdUpdate, tdCommit), so its reading is kept on it: a redraw with nothing changed
+// read every thread again, line by line
+const tdSigSeen = new WeakMap();
+const tdSignalOf = (i) => { if (!tdSigSeen.has(i)) tdSigSeen.set(i, tenderSignal(i, tdIsAI)); return tdSigSeen.get(i); };
+const tdSignalList = () => (tenders?.items || []).map((i) => ({ i, s: tdSignalOf(i) })).filter((x) => x.s);
+// the same for the tidy-up comparison of every pair of tenders: kept for the list it was made from
+let tdCleanSeen = { items: null, c: null };
+const tdCleanupNow = () => { const items = tenders?.items; if (!items) return tenderCleanup(items, tdIsAI); if (tdCleanSeen.items !== items) tdCleanSeen = { items, c: tenderCleanup(items, tdIsAI) }; return tdCleanSeen.c; };
 function tdSignals() {
   const list = tdSignalList();
   const dlg = el('dialog', { class: 'proj-edit td-sg tw tw-md', 'aria-labelledby': 'td-sg-h' }, twHead(el('h2', { id: 'td-sg-h', text: t('td_sg_h') })),
@@ -2788,7 +2795,7 @@ function renderTenders() {
       // v9.86: the mails written today, by each mail's own day
       (() => { const d = mailsOnDay(tenders?.items, today); return el('p', { class: 'hint td-today-mails', text: d.mails ? t('td_today_mails', { n: d.mails, m: d.tenders }) : t('td_today_none') }); })(),
       // v9.87 (ADR-0154): what in the register is not a tender, or is one tender twice — said here, tidied by the manager
-      (() => { const c = tenderCleanup(tenders?.items, tdIsAI); return c.notTenders.length || c.duplicates.length ? el('p', { class: 'td-cl-line' }, el('span', { text: t('td_cl_line', { x: c.notTenders.length, m: c.duplicates.length }) }), ' ',
+      (() => { const c = tdCleanupNow(); return c.notTenders.length || c.duplicates.length ? el('p', { class: 'td-cl-line' }, el('span', { text: t('td_cl_line', { x: c.notTenders.length, m: c.duplicates.length }) }), ' ',
         el('button', { type: 'button', class: 'btn tiny td-cl-btn', disabled: !!tdBusy, text: t('td_cl_btn'), onclick: () => tdCleanup() })) : null; })(),
       // v9.88 (ADR-0155): tenders whose mails speak for a stage they do not have
       (() => { const n = tdSignalList().length; return n ? el('p', { class: 'td-cl-line td-sg-line' }, el('span', { text: t('td_sg_line', { n }) }), ' ',
