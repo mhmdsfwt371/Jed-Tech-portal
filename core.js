@@ -2865,10 +2865,21 @@ const rWords = (s) => { const k = String(s || ''); let w = rWordsMemo.get(k); if
 const rWordsRaw = (s) => new Set(rNorm(s).split(/[^\p{L}\p{N}]+/u).map((w) => w.replace(/^(و|ب|ل)(?=ال)/, '').replace(/^ال(?=..)/, '')).filter((w) => w.length > 1 && !R_STOP.has(w) && !R_STOP.has(`ال${w}`)));
 /** Etimad tenders that look like a register row: at least two words of the title shared, and most of the shorter title. Best first. */
 export function radarSuggest(item, list, max = 3) {
-  const a = rWords(`${item.subject} ${item.entity || ''}`);
-  return list.map((x) => { const b = rWords(`${x.title} ${x.entity}`), shared = [...rWords(x.title)].filter((w) => a.has(w)).length, both = [...b].filter((w) => a.has(w)).length, small = Math.min(rWords(x.title).size, rWords(item.subject).size) || 1;
-    return { x, score: shared / small, shared, both }; })
-    .filter((s) => s.shared >= 2 && s.score >= 0.6).sort((p, q) => q.score - p.score || q.both - p.both).slice(0, max).map((s) => s.x);
+  const a = rWords(`${item.subject} ${item.entity || ''}`), mine = rWords(item.subject).size, hits = (set) => { let n = 0; for (const w of set) if (a.has(w)) n++; return n; }, out = [];
+  for (const x of list) {
+    const w = rWordsOf(x), shared = hits(w.t); if (shared < 2) continue;    // the common case: decided on the title's words alone
+    const score = shared / (Math.min(w.t.size, mine) || 1); if (score < 0.6) continue;
+    out.push({ x, score, both: hits(w.b) });
+  }
+  return out.sort((p, q) => q.score - p.score || q.both - p.both).slice(0, max).map((s) => s.x);
+}
+// the words of one Etimad tender, kept on the tender: the Etimad window asks again for every unlinked row of the register,
+// so the same thousands of titles were read, joined and looked up three times per row per redraw. A changed title is read again.
+const rWordsSeen = new WeakMap();
+function rWordsOf(x) {
+  const title = x.title, entity = x.entity; let w = rWordsSeen.get(x);
+  if (!w || w.title !== title || w.entity !== entity) { w = { title, entity, t: rWords(title), b: rWords(`${title} ${entity}`) }; rWordsSeen.set(x, w); }
+  return w;
 }
 const ETIMAD_DATES = ['due', 'askDue', 'openAt'];
 /** v9.62 (ADR-0135): what an Etimad pull may do to a register row. The pull is a periodic market study (every three or six

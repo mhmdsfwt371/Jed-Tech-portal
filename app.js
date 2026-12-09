@@ -1425,8 +1425,9 @@ function etOpen() {
     const q = tdNorm(tenderDigits(etF.q)), list = base.filter((x) => (etF.hidden ? hid.has(x.ref) : !hid.has(x.ref)) && (!q || tdNorm(tenderDigits(`${x.title} ${x.entity} ${x.ref} ${x.no}`)).includes(q)))
       .sort((a, b) => (etF.status === 'active' ? `${a.due || '9'}${a.dueTime}`.localeCompare(`${b.due || '9'}${b.dueTime}`) : (b.published || '').localeCompare(a.published || '')));
     const act = R.tenders.filter((x) => etOpenNow(x, now) && (x.scope || linked.has(x.ref)) && !hid.has(x.ref)), soon = act.filter((x) => x.due && x.due >= today && tdDaysBetween(today, x.due) <= 7);
+    const free = R.tenders.filter((x) => x.status === 'active' && !linked.has(x.ref));   // once per draw, not once per register row
     const sugg = (tenders ? tenders.items : []).filter((i) => !TENDER_CLOSED.includes(i.stage) && !String(i.etimadNo || '').trim() && !radarFind(i, R.tenders, tdKey))
-      .map((i) => [i, radarSuggest(i, R.tenders.filter((x) => x.status === 'active' && !linked.has(x.ref)), 1)[0]]).filter(([, x]) => x);
+      .map((i) => [i, radarSuggest(i, free, 1)[0]]).filter(([, x]) => x);
     const row = (x) => { const id = linked.get(x.ref), off = hid.has(x.ref);
       return el('tr', { class: `et-row${id ? ' et-in' : ''}`, 'data-ref': x.ref },
         el('td', {}, el('b', { dir: 'auto', text: x.title }), el('div', { class: 'hint', dir: 'auto', text: x.entity }),
@@ -2652,7 +2653,7 @@ function renderTenders() {
     (() => { const any = el('input', { type: 'file', multiple: '', hidden: true, onchange: (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) void tdRouteDrop(fs, null); } });
       return el('p', { class: 'hint td-drop-any' }, el('span', { text: `⤓ ${t('td_drop_any')}` }), ' ', el('button', { type: 'button', class: 'btn tiny td-any-btn', disabled: !!tdBusy, text: t('td_any_pick'), onclick: () => any.click() }), any,
         empty ? null : el('button', { type: 'button', class: 'btn tiny td-rr-btn', disabled: !!tdBusy, title: t('td_rr_reading'), text: `📑 ${t('td_rr')}`, onclick: () => { void tdReread(); } })); })(),   // v9.77
-    el('div', { class: 'td-cmd-tools' }, (() => { const R = etRadar, act = R ? R.tenders.filter((x) => etOpenNow(x) && x.scope && !etIgnored().has(x.ref)).length : 0;   // v9.60 (ADR-0132)
+    el('div', { class: 'td-cmd-tools' }, (() => { const R = etRadar, hid = etIgnored(), now = tdNowWall(), act = R ? R.tenders.filter((x) => etOpenNow(x, now) && x.scope && !hid.has(x.ref)).length : 0;   // the ignore list and the clock once, not per radar row   // v9.60 (ADR-0132)
       return el('p', { class: 'td-radar-line' }, el('button', { type: 'button', class: 'btn td-radar-btn', disabled: !!tdBusy, text: `📡 ${t('et_title')}${R ? ` · ${t('et_btn_n', { n: act })}` : ''}`, onclick: etOpen }), ' ',
         R ? el('button', { type: 'button', class: 'btn td-market-btn', disabled: !!tdBusy, text: `📊 ${t('mk_btn')}`, onclick: mkOpen }) : null, ' ',
         el('span', { class: 'hint', text: R ? t('et_btn_at', { at: R.pulledAt ? tdWhen(R.pulledAt) : '—' }) : t('et_btn_none') })); })(),
