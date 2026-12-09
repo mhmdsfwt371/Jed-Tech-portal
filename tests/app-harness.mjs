@@ -13,15 +13,16 @@ export const root = new URL('../', import.meta.url);
 export const wait = async (predicate, label) => { for (let n = 0; n < 600; n++) { if (predicate()) return; await new Promise((r) => setTimeout(r, 10)); } throw Error(label); };
 
 /** Opens the page at `hash`. `idb` is shared between calls that share one browser; `counts` records the opens and fetches. */
-export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose = '' } = {}) {
-  const errors = [], counts = { idbOpen: 0, fetches: [] };
+export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose = '', delay = {} } = {}) {
+  const errors = [], counts = { idbOpen: 0, fetches: [], timeline: [] };
   const vc = new VirtualConsole(); vc.on('jsdomError', (error) => errors.push(error));
   const dom = new JSDOM(readFileSync(new URL('index.html', root), 'utf8'), { url: 'https://local.test/' + hash, runScripts: 'outside-only', virtualConsole: vc });
   const w = dom.window;
   const factory = { open: (...a) => { counts.idbOpen++; return idb.open(...a); }, deleteDatabase: (...a) => idb.deleteDatabase(...a), cmp: (...a) => idb.cmp(...a) };
   const globals = { indexedDB: factory, TextEncoder, TextDecoder, Blob, File, Response, Headers, CompressionStream, DecompressionStream, ReadableStream, structuredClone,
     matchMedia: () => ({ matches: false, addEventListener() {} }), confirm: () => true, prompt: () => 'QA reason',
-    fetch: async (target) => { counts.fetches.push(String(target));
+    fetch: async (target) => { counts.fetches.push(String(target)); const entry = { url: String(target), asked: performance.now(), answered: null }; counts.timeline.push(entry);
+      const slow = Object.entries(delay).find(([k]) => String(target).includes(k)); if (slow) await new Promise((r) => setTimeout(r, slow[1])); entry.answered = performance.now();
       try { return new Response(readFileSync(new URL(new URL(target, w.location.href).pathname.slice(1), root), 'utf8')); } catch { return new Response(null, { status: 404 }); } },
     imp: (specifier) => import(new URL(specifier, root).href),
     injected: { ...core, ...config, ...systems, ...tour, tr: core.t, DEFAULT_SYSTEMS: config.SYSTEMS, DEFAULT_SYSTEM_CATEGORIES: config.SYSTEM_CATEGORIES } };

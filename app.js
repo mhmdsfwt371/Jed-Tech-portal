@@ -6646,11 +6646,17 @@ $('update-btn').addEventListener('click', () => location.reload());
   // the service worker is scoped to this folder only, so it can never take over the other tools on the same domain
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
   applyTheme();
+  // the site's three files and the strings are asked for now, together, and awaited where they are used: one after another,
+  // between the database reads, each round trip was time the reader spent looking at a hidden page
+  const teamP = fetch('./team.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const weightsP = refreshOfficialWeights();
+  const systemsP = fetch('./systems.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  void loadStrings(['ar', lang]).catch(() => {});   // awaited again just before the first render
   datasets = await store.get();
   reports = await store.getReports();
   me = upgradeMe(await store.getMe());   // a profile saved by an older version is brought up to shape, never dropped
   rosterDevice = parseRoster(await store.getRoster());
-  try { const r = await fetch('./team.json', { cache: 'no-store' }); rosterRepo = r.ok ? parseRoster(await r.json()) : null; } catch { rosterRepo = null; }
+  try { const j = await teamP; rosterRepo = j ? parseRoster(j) : null; } catch { rosterRepo = null; }
   weightsDevice = await store.getWeights();
   monthCards = (await store.getCards()) || {};
   meet = (await store.getMeet()) || {};
@@ -6676,8 +6682,8 @@ $('update-btn').addEventListener('click', () => location.reload());
   rankSnaps = (await store.kvGet('rankcards')) || {}; mySnapId = (await store.kvGet('mysnap')) || null; await takeRankLink();
   mfState.rules = cleanMailRules(await store.kvGet('mailrules'));
   if (!isTeamPortal) { extSend(false); window.postMessage({ type: 'afaqy-ext-hello' }, location.origin); renderExtBox(); }   // ADR-0062
-  await refreshOfficialWeights();
-  try { const r = await fetch('./systems.json', { cache: 'no-store' }); const data = r.ok && validateSystems(await r.json()); if (data) { SYSTEMS = data.systems; SYSTEM_CATEGORIES = data.categories; } } catch { /* retain built-in links when unavailable */ }
+  await weightsP;
+  try { const j = await systemsP; const data = j && validateSystems(j); if (data) { SYSTEMS = data.systems; SYSTEM_CATEGORIES = data.categories; } } catch { /* retain built-in links when unavailable */ }
   await loadStrings(['ar', lang]);   // Arabic is every key's fallback; the reader's language besides
   applyLang();   // renders everything and routes
   paintThemeButton();
