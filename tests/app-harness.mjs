@@ -34,6 +34,7 @@ export async function setup({ hash = '#tenders', idb = new IDBFactory(), expose 
     const names = match.slice(match.indexOf('{') + 1, match.lastIndexOf('}')).split(',').map((x) => x.trim().replace(/\s+as\s+/, ': ')); return 'const {' + names.join(',') + '}=injected;';
   }).replaceAll("import('./assets/vendor/tender-mail.min.js')", "imp('./assets/vendor/tender-mail.min.js')").replaceAll("import('./assets/tender-documents.js')", "imp('./assets/tender-documents.js')");
   w.eval(source + `\nwindow.qa={store,tdCommit,tdUpdate,renderTenders,route,get:()=>tenders${expose ? ',' + expose : ''}};`);
-  await wait(() => !w.document.body.classList.contains('booting') && w.document.querySelector('#version')?.textContent === 'v' + config.PORTAL_VERSION, 'boot');
+  // the end of boot: the register is drawn (the page shows itself after 2.5 s whatever happens, so that is no sign)
+  await wait(() => w.document.querySelector('#tenders-body')?.childElementCount, 'boot');
   return { dom, w, d: w.document, qa: w.qa, counts, errors, idb };
 }
