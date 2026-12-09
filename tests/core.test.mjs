@@ -2556,6 +2556,23 @@ test('v9.92: the mail dates — on each row of the folder check, and the first a
   assert.equal(core.tenderMailSpan({}), null, 'no mails, nothing to say');
   assert.equal(core.tenderMailSpan({ messages: [{ subject: 'x' }] }), null);
 });
+test('speed: our bids on Etimad group the pull once — each offer read a few times, not once per bid of ours — with the same results', () => {
+  let reads = 0;
+  const O = (ref, bidder, price, tech) => { const o = { bidder, price, tech }; Object.defineProperty(o, 'ref', { get() { reads++; return ref; }, enumerable: true }); return o; };
+  const tenders = [], offers = [], awards = [];
+  for (let i = 0; i < 100; i++) {
+    tenders.push({ ref: `R${i}`, title: `tender ${i}`, entity: 'Entity', status: 'awarded', published: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}` });
+    offers.push(O(`R${i}`, 'شركة آفاقي لتقنية المعلومات', 900 + i, 'pass'), O(`R${i}`, 'Other Co', 800 + i, 'pass'), O(`R${i}`, 'Third Co', null, 'fail'));
+    awards.push({ ref: `R${i}`, winner: 'Other Co', value: 800 + i });
+  }
+  const radar = { tenders, offers, awards };
+  reads = 0; const ours = core.radarOurBids(radar);
+  assert.equal(ours.length, 100);
+  assert.ok(reads <= 3 * offers.length, `the offers' references were read ${reads} times for ${offers.length} offers`);
+  const one = ours.find((x) => x.ref === 'R5'), alone = core.radarResult('R5', radar);
+  assert.equal(one.usRank, 2); assert.equal(one.usOf, 2); assert.equal(one.winner.name, 'Other Co'); assert.equal(one.lowest.bidder, 'Other Co');
+  assert.deepEqual({ ...one, ref: undefined, title: undefined, entity: undefined, published: undefined }, { ...alone, ref: undefined, title: undefined, entity: undefined, published: undefined });
+});
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed++; console.error(`FAIL ${name}\n  ${e.message}`); }
 }

@@ -2930,8 +2930,11 @@ export function radarToItem(x, today, keyOf) {
 export function radarResult(ref, radar) {
   if (!ref || !radar) return null;
   const x = (radar.tenders || []).find((t) => t.ref === ref); if (!x) return null;
-  const offers = (radar.offers || []).filter((o) => o.ref === ref).map((o) => ({ ...o, us: etimadIsUs(o.bidder) }));
-  const award = (radar.awards || []).filter((a) => a.ref === ref);
+  return resultOf(x, (radar.offers || []).filter((o) => o.ref === ref), (radar.awards || []).filter((a) => a.ref === ref));
+}
+// one tender's result from its own offers and awards, already picked out: radarOurBids groups the whole pull once and asks for each
+function resultOf(x, ownOffers, award) {
+  const offers = ownOffers.map((o) => ({ ...o, us: etimadIsUs(o.bidder) }));
   const pool = offers.some((o) => o.tech === 'pass') ? offers.filter((o) => o.tech === 'pass') : offers;
   const ranked = pool.filter((o) => o.price != null).sort((a, b) => a.price - b.price);
   const us = offers.find((o) => o.us) || null, rank = us ? ranked.indexOf(us) + 1 : 0;
@@ -2953,8 +2956,7 @@ const rMedian = (L) => { const s = [...L].sort((a, b) => a - b), m = s.length >>
  *  to whom, and how many bid; and across them the median award, the usual number of bidders and who wins most. */
 export function radarSimilar(title, radar, { ref = '', max = 8 } = {}) {
   if (!radar || !title) return { rows: [], n: 0 };
-  const a = rWords(title), byRef = (L) => L.reduce((m, o) => m.set(o.ref, [...(m.get(o.ref) || []), o]), new Map());
-  const offers = byRef(radar.offers || []), awards = byRef(radar.awards || []);
+  const a = rWords(title), offers = mGroup(radar.offers), awards = mGroup(radar.awards);   // in one pass, the order kept (it copied each group per offer)
   const rows = (radar.tenders || []).filter((x) => x.status === 'awarded' && x.ref !== ref && awards.has(x.ref)).map((x) => {
     const b = rWords(x.title), shared = [...b].filter((w) => a.has(w)).length, small = Math.min(a.size, b.size) || 1;
     return { x, shared, score: shared / small };
@@ -2971,7 +2973,10 @@ export function radarSimilar(title, radar, { ref = '', max = 8 } = {}) {
 export function radarOurBids(radar) {
   if (!radar) return [];
   const refs = new Set([...(radar.offers || []).filter((o) => etimadIsUs(o.bidder)).map((o) => o.ref), ...(radar.awards || []).filter((a) => etimadIsUs(a.winner)).map((a) => a.ref)]);
-  return (radar.tenders || []).filter((x) => refs.has(x.ref)).map((x) => ({ ...radarResult(x.ref, radar), ref: x.ref, title: x.title, entity: x.entity, published: x.published }))
+  // the whole pull grouped once by reference, not searched again for each of our bids (the Etimad window draws this every time)
+  const first = new Map(); for (const t of radar.tenders || []) if (!first.has(t.ref)) first.set(t.ref, t);
+  const offers = mGroup(radar.offers), awards = mGroup(radar.awards);
+  return (radar.tenders || []).filter((x) => refs.has(x.ref)).map((x) => ({ ...resultOf(first.get(x.ref), offers.get(x.ref) || [], awards.get(x.ref) || []), ref: x.ref, title: x.title, entity: x.entity, published: x.published }))
     .sort((p, q) => (q.published || '').localeCompare(p.published || ''));
 }
 // ---------- v9.64 (ADR-0137): the Tender Analyzer inside the card — a program on this computer, reached from the page ----------
