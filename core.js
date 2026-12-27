@@ -3725,9 +3725,9 @@ export function cleanTenderDetails(item) {
     dateSource: ['received','sent','manual','thread'].includes(item.dateSource) ? item.dateSource : '',   // 'thread' (v9.57): the day of the oldest message quoted in a reply
     studySummary: string(item.studySummary, 4000),
     dueTime: item.due ? time(item.dueTime) : '', askDueTime: item.askDue ? time(item.askDueTime) : '',
-    dateSources: Object.fromEntries(fields.filter((key) => ['mail','document','manual','analyzer','etimad'].includes(item.dateSources?.[key])).map((key) => [key,item.dateSources[key]])),
+    dateSources: Object.fromEntries(fields.filter((key) => ['mail','document','manual','analyzer','etimad','safwoot'].includes(item.dateSources?.[key])).map((key) => [key,item.dateSources[key]])),
     // ADR-0126: what the Tender Analyzer filled, its evidence, and its bid decision
-    fieldSources: Object.fromEntries(TENDER_STUDY_FIELDS.filter((key) => ['analyzer','etimad'].includes(item.fieldSources?.[key])).map((key) => [key,item.fieldSources[key]])),
+    fieldSources: Object.fromEntries(TENDER_STUDY_FIELDS.filter((key) => ['analyzer','etimad','safwoot'].includes(item.fieldSources?.[key])).map((key) => [key,item.fieldSources[key]])),
     dateChecks: cleanDateChecks(item.dateChecks),   // v9.84 (ADR-0151)
     // v9.60 (ADR-0132): the tender on Etimad — its page, when it was last read from a pull, and what Etimad replaced
     link: /^https:\/\/tenders\.etimad\.sa\//i.test(item.link || '') ? string(item.link, 400) : '', etimadAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.etimadAt || '') ? item.etimadAt : '',
@@ -3997,4 +3997,86 @@ export function pageStarts(boxes, { view, barH, inset = 0 }) {
     starts.push(pick ? { y: pick.y, top: Math.max(0, pick.y - inset - pick.lead) } : { y: cur.top + inset + room, top: cur.top + room });
   }
   return { starts, end };
+}
+
+// ---------- Safwoot link: read radar and register from the local program ----------
+export const SAFWOOT = { schema: 'safwoot-portal-link/v1', base: 'http://127.0.0.1:47650' };
+
+/** Check Safwoot's /hello reply and normalize its text and counts. */
+export function parseSafwootHello(j) {
+  if (!j || typeof j !== 'object' || j.schema !== SAFWOOT.schema || j.app !== 'Safwoot') return { error: 'schema' };
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 40) : '');
+  const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+  return {
+    version: str(j.version),
+    pulledAt: str(j.radar && j.radar.pulledAt),
+    radar: count(j.radar && j.radar.tenders),
+    register: count(j.register && j.register.tenders),
+  };
+}
+
+/** Apply a Safwoot study onto a row: Safwoot-sourced dates/fields follow changes; other values stay and go to differs. */
+export function safwootApply(item, study, at = new Date().toISOString()) {
+  const empty = (v) => v === '' || v == null;
+  const ent = typeof (study && study.entity) === 'string' ? study.entity.trim() : '';
+  const st = { ...study, entity: ent, dates: (study && study.dates) || {}, evidence: (study && study.evidence) || {} };
+  const base = { ...item, dateSources: { ...(item.dateSources || {}) }, fieldSources: { ...(item.fieldSources || {}) } };
+  // Clear a Safwoot-sourced value only when Safwoot sends a different value, so repeat pulls make an empty patch.
+  for (const k of TENDER_DATE_FIELDS) {
+    const d = st.dates[k];
+    if (!d || base.dateSources[k] !== 'safwoot') continue;
+    const timed = TENDER_TIMED.includes(k);
+    if (item[k] !== d.date || (timed && (item[`${k}Time`] || '') !== (d.time || ''))) {
+      base[k] = '';
+      if (timed) base[`${k}Time`] = '';
+    }
+  }
+  for (const k of TENDER_STUDY_FIELDS) {
+    const v = st[k];
+    if (empty(v) || base.fieldSources[k] !== 'safwoot') continue;
+    if (String(item[k]).replace(/[^\d.]/g, '') !== String(v).replace(/[^\d.]/g, '') || (k === 'bond' && String(item[k]).trim() !== String(v).trim())) base[k] = '';
+  }
+  const haveEnt = typeof item.entity === 'string' ? item.entity.trim() : '';
+  if (ent && haveEnt && base.fieldSources.entity === 'safwoot' && haveEnt !== ent) base.entity = '';
+  const res = applyTenderStudy(base, st, at);
+  for (const k of res.filled) {
+    if (TENDER_DATE_FIELDS.includes(k)) res.patch.dateSources[k] = 'safwoot';
+    else if (TENDER_STUDY_FIELDS.includes(k) || k === 'entity') res.patch.fieldSources[k] = 'safwoot';
+  }
+  if (ent && haveEnt && base.fieldSources.entity !== 'safwoot' && haveEnt !== ent) {
+    res.differs.push({ field: 'entity', have: String(item.entity), study: ent });
+  }
+  return res;
+}
+
+/** Build a new register row from a Safwoot study that is not in the register yet. */
+export function safwootItem(study, today, keyOf) {
+  const subject = String((study && (study.subject || study.etimadNo)) || '').slice(0, 300);
+  const it = {
+    id: keyOf(subject) || String((study && study.etimadNo) || ''),
+    subject,
+    date: today,
+    from: '',
+    byFrom: false,
+    byKr: false,
+    manual: true,
+    att: [],
+    status: 'open',
+    stage: 'received',
+    stageAt: today,
+    readyOn: '',
+    due: '',
+    dueTime: '',
+    askDue: '',
+    askDueTime: '',
+    visit: '',
+    openAt: '',
+    note: '',
+    etimadNo: '',
+    entity: '',
+    dateSource: 'manual',
+    dateSources: {},
+    fieldSources: {},
+  };
+  return { ...it, ...safwootApply(it, study).patch };
 }

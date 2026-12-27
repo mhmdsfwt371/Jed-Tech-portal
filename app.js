@@ -9,6 +9,7 @@ import {
   monthReadings, READINGS_TEAM,
   parseWeights, mergeWeights, weightedPoints, typeKey, typeNameOf, accountsBoard, projectLine, projectDeletePlan, dailyIntake, startDue, coveredFrom, taskWeight, taskPoints, activityWeight, baseFromFactors, tierFromBase, rulesOf, parseRules, rulesAreDefault, factorScore, DEFAULT_RULES, afterHours, pointsDetail, EXTRA_CONDS, businessHours, isCustomMode, TEAMTYPES_AUTO_SCHEMA, buildTypesBookmarklet, parseTeamTypesTransfer, buildOrg, compareOrg, JEDDAH_BRANCH, managerPullRecipe, overtimeOf, SOURCES, taskSource, POINT_MODES, FACTORS, typeLabel, loadStrings, weightPublishDiff, publishableWeights, portalWeights, WEIGHT_STEPS, TIERS, scopeIds, inScope, scopeApplies, canEditWeight, isWeightsAdmin,
   monthCard, teamMonth, closableMonths, monthRange, prevMonth, ARCHETYPES, ymd,
+  SAFWOOT, parseSafwootHello, safwootApply, safwootItem,
   weeklyDigest, goalProgress, patternPath, coverageTotals, CARD_DEFAULTS, shareWindow, workloadShare, repairCheck, parseRepairLines, lastQuarters, supersede, engineerLevels, developmentPlan, LEVELS, loadSustainability,
   safePortalUrl, buildReportsPrompt, parseReports, techTotals, afterSalesTotals, activityTotals, REPORTS_SCHEMA, buildManagerBookmarklet, parseManagerTransfer, MANAGER_AUTO_SCHEMA, portalRoute,
   quarterRange, quarterOf, quarterBaseline, quarterGoalProgress, planProgress, suggestQuarterGoals,
@@ -1637,6 +1638,104 @@ function mkOpen() { return mkWindow(mkF); }
 // protocol (`afaqy-analyzer-link/v1`); a reply that is not in it is not the program.
 const anRun = new Map();          // tender id -> { phase, pct, msg, error, timer } while this page is following a study
 const AN_T = { poll: 3000, wake: 2000, tries: 15 };   // how often the program is asked, and how long a closed program is given to open
+// Call the local Safwoot program on loopback only.
+async function swCall(path) {
+  const res = await fetch(SAFWOOT.base + path, { cache: 'no-store', targetAddressSpace: 'loopback' });
+  if (!res.ok) return { error: 'http' };
+  try { return await res.json(); } catch { return { error: 'json' }; }
+}
+
+let swBusy = false;
+
+// Pull radar and register from Safwoot in one press without removing existing rows.
+async function swPull() {
+  if (swBusy || tdBusy) return;
+  swBusy = true;
+  renderTenders();
+  let msg = null;
+  let bad = false;
+  let added = 0;
+  let updated = 0;
+  let differs = 0;
+  try {
+    let hello;
+    try { hello = parseSafwootHello(await swCall('/v1/hello')); } catch { msg = t('sw_off'); return; }
+    if (hello.error) { msg = t('sw_off'); return; }
+
+    if (hello.radar > 0) {
+      let raw;
+      try { raw = await swCall('/v1/radar'); } catch { msg = t('sw_off'); return; }
+      const r = parseRadar(raw);
+      if (r.error) { bad = true; }
+      else {
+        const merged = radarMerge(etRadar, r);
+        try {
+          await store.kvPut('radar', merged);
+          etRadar = merged;
+        } catch {
+          msg = t('td_store_failed');
+          return;
+        }
+      }
+    }
+
+    if (hello.register > 0) {
+      let raw;
+      try { raw = await swCall('/v1/register'); } catch { msg = t('sw_off'); return; }
+      const st = parseTenderStudy(raw);
+      if (st.error) { bad = true; }
+      else {
+        const fresh = [];
+        const normNo = (v) => String(v || '').replace(/[^\d]/g, '');
+        const hasNo = (no) => !!no && ((tenders ? tenders.items : []).some((i) => normNo(i.etimadNo) === no) || fresh.some((i) => normNo(i.etimadNo) === no));
+        const hasId = (id) => !!id && ((tenders ? tenders.items : []).some((i) => i.id === id) || fresh.some((i) => i.id === id));
+        for (const study of st.tenders) {
+          const items = tenders ? tenders.items : [];
+          const row = matchTenderStudy(items, study, tdKey);
+          if (row) {
+            const { patch, differs: df } = safwootApply(row, study);
+            differs += df.length;
+            if (Object.keys(patch).length && await tdUpdate(row.id, patch, tdActivity('study', t('sw_act')))) updated++;
+          } else {
+            const no = normNo(study.etimadNo);
+            if (hasNo(no)) continue;
+            const it = safwootItem(study, tdToday(), tdKey);
+            if (hasId(it.id)) continue;
+            it.activity = [tdActivity('study', t('sw_act'))];
+            fresh.push(it);
+          }
+        }
+        if (fresh.length) {
+          const cur = tenders || { items: [], to: null, pulledAt: '' };
+          try {
+            await tdCommit({ ...cur, items: [...fresh, ...cur.items] });
+            added = fresh.length;
+          } catch {
+            msg = t('td_store_failed');
+            return;
+          }
+        }
+      }
+    }
+
+    msg = bad
+      ? t('sw_bad')
+      : t('sw_done', { n: added, u: updated, t: etRadar ? etRadar.tenders.length : 0, d: differs });
+  } finally {
+    swBusy = false;
+    renderTenders();
+    if (msg) toast(msg);
+  }
+}
+
+const swButton = () => el('button', {
+  type: 'button',
+  class: 'btn primary sw-pull',
+  disabled: swBusy || !!tdBusy,
+  text: swBusy ? t('sw_reading') : t('sw_btn'),
+  onclick: swPull,
+});
+
 async function anCall(path, init = {}) {   // the one door to the program: every request of the link goes through here
   const res = await fetch(ANALYZER.base + path, { cache: 'no-store', targetAddressSpace: 'loopback', ...init });   // Chrome asks the user once before a page reaches this computer
   return res;
@@ -2663,7 +2762,7 @@ function renderTenders() {
         el('summary', { class: 'td-how-btn', title: t('td_more'), text: empty ? t('td_more') : `⋯ ${t('td_more_btn')}` }),
         el('div', { class: 'td-how-panel' }, empty ? null : el('h3', { class: 'td-how-h', text: t('td_more') }), howReports,
           el('label', { class: 'td-owner-def' }, el('span', { class: 'hint', text: t('td_owner_def') }), el('input', { type: 'text', class: 'td-owner-in', value: pref('tdowner') || '', placeholder: t('td_owner_ph'), onchange: async (e) => { pref('tdowner', e.target.value.trim().slice(0, 80)); if (tenders) { await tdCommit(tenders); renderTenders(); } } })),
-          el('div', { class: 'td-actions' },
+          el('div', { class: 'td-actions' }, swButton(),
         el('button', { type: 'button', class: 'btn td-add-btn', disabled: !!tdBusy, text: `＋ ${t('td_add')}`, onclick: tdAddManual }),
         (() => { const inp = tdStudyInput(); return el('span', {}, el('button', { type: 'button', class: 'btn td-study-btn', disabled: !!tdBusy, text: `📊 ${t('td_study_import')}`, onclick: () => inp.click() }), inp); })()),
           el('div', { class: 'td-way' }, el('h3', { text: t('td_way_claude') }), el('p', { class: 'hint', text: t('td_pull_lead', { from: tdFrom || tdDefaultFrom() }) }),

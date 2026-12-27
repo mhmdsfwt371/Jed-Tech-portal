@@ -62,7 +62,7 @@ for (const [name, src] of [['index.html', html], ['app.js', appWithoutPro], ['co
   const calls = [...src.matchAll(/fetch\(\s*([^,)]+)/g)].map((m) => m[1].trim());
   // ADR-0107: the changelog and the decisions are no longer read by the portal, so they are no longer allowed
   // ADR-0137: one more door, and only one — the Tender Analyzer on this very computer (rule 30 below holds it to that)
-  for (const c of calls) if (!["'./version.json'", "'./team.json'", "'./weights.json'", "'./systems.json'"].includes(c) && !(name === 'app.js' && c === 'ANALYZER.base + path')) note(`${name}: network call to ${c} — the only allowed reads are the site's own version.json, team.json and weights.json`);
+  for (const c of calls) if (!["'./version.json'", "'./team.json'", "'./weights.json'", "'./systems.json'"].includes(c) && !(name === 'app.js' && ['ANALYZER.base + path', 'SAFWOOT.base + path'].includes(c))) note(`${name}: network call to ${c} — the only allowed reads are the site's own version.json, team.json and weights.json`);
 }
 
 // 30. ADR-0137: the Tender Analyzer link. The page reaches one address, on this computer only, through one function; the
@@ -72,6 +72,12 @@ for (const [name, src] of [['index.html', html], ['app.js', appWithoutPro], ['co
   if ((app.match(/ANALYZER\.base/g) || []).length !== 1 || !/async function anCall\(path, init = \{\}\) \{[^\n]*\n  const res = await fetch\(ANALYZER\.base \+ path,/.test(app)) note('app.js: the Analyzer is reached through anCall() alone (ADR-0137)');
   if (/127\.0\.0\.1|localhost/.test(app)) note('app.js: no address of this computer is written in the page; it comes from ANALYZER in core.js (ADR-0137)');
   if (!/const AN_SEND_KINDS = \['booklet', 'boq', 'sheet', 'other', 'proof'\];/.test(core)) note('core.js: the Analyzer receives a tender\'s own documents only — not the mail, not a study or an offer (ADR-0137)');
+}
+
+// 31. Safwoot: the one source of tenders, read from this computer only, through one function, and never written to.
+{
+  if (!/export const SAFWOOT = \{ schema: 'safwoot-portal-link\/v1', base: 'http:\/\/127\.0\.0\.1:47650' \};/.test(core)) note('core.js: SAFWOOT must be the program on this computer only — http://127.0.0.1:47650');
+  if ((app.match(/SAFWOOT\.base/g) || []).length !== 1 || !/async function swCall\(path\) \{\n  const res = await fetch\(SAFWOOT\.base \+ path, \{ cache: 'no-store', targetAddressSpace: 'loopback' \}\);/.test(app.replace(/\r\n/g, '\n'))) note('app.js: Safwoot is reached through swCall() alone, and only read');
 }
 
 // 5. The service worker stays inside this folder, so the other tools on the same domain are never taken over.
