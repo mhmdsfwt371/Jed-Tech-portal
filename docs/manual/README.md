@@ -3,7 +3,8 @@
 كل نسخة لها دليلها، يُولَّد من نصوص تبويب «الدليل» نفسها عند ختم النسخة، ولا يُعدَّل بعد صدوره.
 Every version has its own manual, generated from the Guide tab strings when the version is stamped, and never edited after release.
 
-- [v9.92](user-manual-v9.92.md) — الحالية · current
+- [v9.93](user-manual-v9.93.md) — الحالية · current
+- [v9.92](user-manual-v9.92.md)
 - [v9.91](user-manual-v9.91.md)
 - [v9.90](user-manual-v9.90.md)
 - [v9.89](user-manual-v9.89.md)

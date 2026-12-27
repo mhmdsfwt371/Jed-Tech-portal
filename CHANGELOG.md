@@ -17,6 +17,26 @@
 
 <!-- releases -->
 
+## v9.93 — 2026-12-27
+
+- زر جديد «سحب من صفووت» في صفحة المناقصات: يجلب بضغطة واحدة سحبة اعتماد وسجل المناقصات من برنامج صفووت المفتوح على الجهاز نفسه، قراءة فقط، ولا يحذف شيئًا ولا يغيّر ما كتبته بيدك.
+
+<details><summary>English</summary>
+
+- A new «Pull from Safwoot» button on the tenders page: one press brings the Etimad pull and the tender register from the Safwoot program open on the same computer. It only reads, deletes nothing, and leaves what you typed yourself as it is.
+
+</details>
+
+<details><summary>اردو</summary>
+
+<div dir="rtl">
+
+- ٹینڈرز کے صفحے پر نیا بٹن «صفووت سے لائیں»: ایک بار دبانے سے اسی کمپیوٹر پر کھلے صفووت پروگرام سے اعتماد کا ڈیٹا اور ٹینڈر رجسٹر آ جاتا ہے۔ یہ صرف پڑھتا ہے، کچھ حذف نہیں کرتا اور جو آپ نے خود لکھا اسے نہیں بدلتا۔
+
+</div>
+</details>
+
+
 ## v9.92 — 2026-11-24
 
 - كل سطر في سجل المناقصات يعرض تواريخ إيميلاته: عدد الإيميلات ويوم أولها وآخرها، ونافذة «افحص الفولدر» فيها عمود للتاريخ والأحدث أولًا.

@@ -1,19 +1,19 @@
 {
-  "version": "9.92",
-  "date": "2026-11-24",
+  "version": "9.93",
+  "date": "2026-12-27",
   "notes": {
     "ar": [
-      "كل سطر في سجل المناقصات يعرض تواريخ إيميلاته: عدد الإيميلات ويوم أولها وآخرها، ونافذة «افحص الفولدر» فيها عمود للتاريخ والأحدث أولًا."
+      "زر جديد «سحب من صفووت» في صفحة المناقصات: يجلب بضغطة واحدة سحبة اعتماد وسجل المناقصات من برنامج صفووت المفتوح على الجهاز نفسه، قراءة فقط، ولا يحذف شيئًا ولا يغيّر ما كتبته بيدك."
     ],
     "en": [
-      "Every row of the tender register shows its emails’ dates — how many emails and the day of the first and the last — and «Check the folder» has a date column with the newest first."
+      "A new «Pull from Safwoot» button on the tenders page: one press brings the Etimad pull and the tender register from the Safwoot program open on the same computer. It only reads, deletes nothing, and leaves what you typed yourself as it is."
     ],
     "ur": [
-      "ٹینڈر رجسٹر کی ہر سطر اپنی ای میلز کی تاریخیں دکھاتی ہے — ای میلز کی تعداد اور پہلی اور آخری کا دن — اور «فولڈر چیک کریں» میں تاریخ کا کالم ہے جس میں سب سے نئی پہلے آتی ہے۔"
+      "ٹینڈرز کے صفحے پر نیا بٹن «صفووت سے لائیں»: ایک بار دبانے سے اسی کمپیوٹر پر کھلے صفووت پروگرام سے اعتماد کا ڈیٹا اور ٹینڈر رجسٹر آ جاتا ہے۔ یہ صرف پڑھتا ہے، کچھ حذف نہیں کرتا اور جو آپ نے خود لکھا اسے نہیں بدلتا۔"
     ]
   },
   "counts": {
-    "versions": 217,
+    "versions": 218,
     "decisions": 155
   }
 }
