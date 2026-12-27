@@ -39,3 +39,9 @@ and promises nothing: the plain note itself no longer says «no file goes out to
 ## Register and study in one step (v9.71, ADR-0142)
 
 The register's mail box has a switch that starts a study for every tender a mail has just registered. It is turned on only after a hello answers, and it remembers the `engine` of that hello. `analyzerAuto(pref, hello, send)` starts a study by itself only when the program answers, the tender has documents, and the `engine` named now is `local` or the remembered one; otherwise the card's button stays the only way.
+
+# `safwoot-portal-link/v1` — the tender register and Safwoot on the same computer
+
+`http://127.0.0.1:47650`, read only, through `swCall()` in `app.js`. `GET /v1/hello` → `{ schema, app: "Safwoot", version, radar: { tenders, pulledAt }, register: { tenders } }`;
+`GET /v1/radar` → `afaqy-etimad-radar/v1`; `GET /v1/register` → `afaqy-tender-study/v1`. Safwoot answers this portal's Origin alone. One press writes the pull over what is
+kept and adds each tender once; nothing is removed, and what was typed by hand is never replaced.

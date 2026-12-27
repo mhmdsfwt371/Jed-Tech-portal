@@ -2752,7 +2752,7 @@ function renderTenders() {
       return el('p', { class: 'hint td-drop-any' }, el('span', { text: `⤓ ${t('td_drop_any')}` }), ' ', el('button', { type: 'button', class: 'btn tiny td-any-btn', disabled: !!tdBusy, text: t('td_any_pick'), onclick: () => any.click() }), any,
         empty ? null : el('button', { type: 'button', class: 'btn tiny td-rr-btn', disabled: !!tdBusy, title: t('td_rr_reading'), text: `📑 ${t('td_rr')}`, onclick: () => { void tdReread(); } })); })(),   // v9.77
     el('div', { class: 'td-cmd-tools' }, (() => { const R = etRadar, act = R ? R.tenders.filter((x) => etOpenNow(x) && x.scope && !etIgnored().has(x.ref)).length : 0;   // v9.60 (ADR-0132)
-      return el('p', { class: 'td-radar-line' }, el('button', { type: 'button', class: 'btn td-radar-btn', disabled: !!tdBusy, text: `📡 ${t('et_title')}${R ? ` · ${t('et_btn_n', { n: act })}` : ''}`, onclick: etOpen }), ' ',
+      return el('p', { class: 'td-radar-line' }, swButton(), ' ', el('button', { type: 'button', class: 'btn td-radar-btn', disabled: !!tdBusy, text: `📡 ${t('et_title')}${R ? ` · ${t('et_btn_n', { n: act })}` : ''}`, onclick: etOpen }), ' ',
         R ? el('button', { type: 'button', class: 'btn td-market-btn', disabled: !!tdBusy, text: `📊 ${t('mk_btn')}`, onclick: mkOpen }) : null, ' ',
         el('span', { class: 'hint', text: R ? t('et_btn_at', { at: R.pulledAt ? tdWhen(R.pulledAt) : '—' }) : t('et_btn_none') })); })(),
       // v9.55: the page is built around the least-touch flow — drop (or choose) the mail, the study, the final offer. Every other
@@ -2762,7 +2762,7 @@ function renderTenders() {
         el('summary', { class: 'td-how-btn', title: t('td_more'), text: empty ? t('td_more') : `⋯ ${t('td_more_btn')}` }),
         el('div', { class: 'td-how-panel' }, empty ? null : el('h3', { class: 'td-how-h', text: t('td_more') }), howReports,
           el('label', { class: 'td-owner-def' }, el('span', { class: 'hint', text: t('td_owner_def') }), el('input', { type: 'text', class: 'td-owner-in', value: pref('tdowner') || '', placeholder: t('td_owner_ph'), onchange: async (e) => { pref('tdowner', e.target.value.trim().slice(0, 80)); if (tenders) { await tdCommit(tenders); renderTenders(); } } })),
-          el('div', { class: 'td-actions' }, swButton(),
+          el('div', { class: 'td-actions' },
         el('button', { type: 'button', class: 'btn td-add-btn', disabled: !!tdBusy, text: `＋ ${t('td_add')}`, onclick: tdAddManual }),
         (() => { const inp = tdStudyInput(); return el('span', {}, el('button', { type: 'button', class: 'btn td-study-btn', disabled: !!tdBusy, text: `📊 ${t('td_study_import')}`, onclick: () => inp.click() }), inp); })()),
           el('div', { class: 'td-way' }, el('h3', { text: t('td_way_claude') }), el('p', { class: 'hint', text: t('td_pull_lead', { from: tdFrom || tdDefaultFrom() }) }),
