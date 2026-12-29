@@ -32,7 +32,8 @@
       if (e.source !== window || e.origin !== location.origin || !e.data) return;
       if (e.data.type === 'afaqy-ext-pull-ready' && !sent) run();
       if (e.data.type === R.PACKET && e.data.ext === true && e.data.tasks && e.data.reports) {
-        await S.set({ packet: { tasks: e.data.tasks, reports: e.data.reports }, packetAt: Date.now(), lastAt: Date.now(), runningAt: 0, want: false, status: 'ok' });
+        try { await S.set({ packet: { tasks: e.data.tasks, reports: e.data.reports }, packetAt: Date.now(), lastAt: Date.now(), runningAt: 0, want: false, status: 'ok' }); }
+        catch (err) { await S.set({ runningAt: 0, want: false, status: 'failed', error: String(err.message || err).slice(0, 200) }); return; }
         if (close) setTimeout(() => window.close(), 2500);
       }
       if (e.data.type === 'afaqy-ext-failed') await S.set({ runningAt: 0, want: false, status: 'failed', error: String(e.data.message || '').slice(0, 200) });
@@ -42,5 +43,5 @@
   };
   attempt();
   // «Update now» stores its request while this tab is opening; a request that lands in the tab's first 20 seconds still counts.
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.want && ch.want.newValue && Date.now() - born < 5 * 60e3) attempt(); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.want && ch.want.newValue && Date.now() - born < 20000) attempt(); });
 })();

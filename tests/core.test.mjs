@@ -945,6 +945,11 @@ test('the pull filters teams by the branch it is given; the Jeddah name rule app
 });
 test('the pull is one recipe plus one body: the bookmark and the extension run the same text; «ext» hands the result to the extension', () => {
   const R = core.managerPullRecipe('2026-09-01', '2026-11-30', '2', 'ar', 'ext');
+  assert.ok(core.extensionPullScript().includes("if(DEL==='ext')throw e"), 'forward failures to the extension listener so the pull lock is cleared');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /text: t\('ext_open'\), onclick: requestPull/);
+  assert.match(appSource, /const requestPull = \(\) => \{ extSend\(true\)/);
+  assert.ok(!appSource.includes('if (!on || !got)'), 'show errors on the first pull');
   assert.deepEqual(Object.keys(R), core.MANAGER_PULL_KEYS); assert.equal(R.DEL, 'ext'); assert.equal(R.PORTAL, '');
   // LATER depends on today, so the test pins both sides instead of a fixed November date that later became the past
   assert.equal(core.managerPullRecipe('2026-09-01', '2099-12-31').LATER, false, 'a period still running needs no second walk');

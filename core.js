@@ -867,7 +867,7 @@ dl('afaqy-tasks-'+FROM+'_'+TO+'.json',tasksFile);await wait(400);dl('afaqy-repor
 box.style.background=DEL==='auto'?'#7d5f15':'#0A5F67';
 say((DEL==='auto'?M[6]:M[4])+' ('+taskRows.length+' / '+techPoints.reduce((s,m)=>s+m.rows.length,0)+' / '+afterSales.rows.length+' / '+acts.length+' / '+accts.length+')');
 setTimeout(()=>box.remove(),14000);
-}catch(e){if(receiver)window.removeEventListener('message',receiver);box.style.background='#7a1f1f';say(M[3]+e.message);setTimeout(()=>box.remove(),12000)}`;
+}catch(e){if(receiver)window.removeEventListener('message',receiver);box.style.background='#7a1f1f';say(M[3]+e.message);setTimeout(()=>box.remove(),12000);if(DEL==='ext')throw e}`;
 export function buildManagerBookmarklet(from, to, branch = JEDDAH_BRANCH, lang = 'ar', delivery = 'download', portalUrl = '') {
   const R = managerPullRecipe(from, to, branch, lang, delivery, portalUrl);
   const code = `(async()=>{const {${MANAGER_PULL_KEYS.join(',')}}=${JSON.stringify(R)};\n${MANAGER_PULL_BODY}})();`;
